@@ -1,0 +1,35 @@
+name: Publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Plug-in version, e.g. 2.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get files from the upload branch
+        uses: actions/checkout@v4
+        with:
+          ref: upload
+
+      - name: Verify checksums
+        run: sha256sum -c SHA256SUMS.txt
+
+      - name: Create release v${{ inputs.version }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ inputs.version }}" \
+            --repo "${{ github.repository }}" \
+            --target main \
+            --title "Hebrew Numbering Options ${{ inputs.version }}" \
+            --notes "InDesign 2023 / 2025 / 2026 / 2027 — Mac & Windows. Install instructions: https://plugins.statusim.app/hebrew-numbering/" \
+            --latest \
+            HebrewNumberingOptions-ID*-mac.zip HebrewNumberingOptions-ID*-win.zip SHA256SUMS.txt
