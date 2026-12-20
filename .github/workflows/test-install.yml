@@ -1,0 +1,54 @@
+name: Test installers (fake InDesign folders, real release download)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - name: Fake InDesign 2024 + 2026 folders
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:ProgramFiles\Adobe\Adobe InDesign 2026\Plug-Ins" | Out-Null
+          New-Item -ItemType Directory -Force "$env:ProgramFiles\Adobe\Adobe InDesign 2024\Plug-Ins" | Out-Null
+      - name: Run the published one-line command
+        shell: pwsh
+        run: irm https://plugins.statusim.app/hebrew-numbering/install.ps1 | iex
+      - name: Check installed files
+        shell: pwsh
+        run: |
+          $d = "$env:ProgramFiles\Adobe\Adobe InDesign 2026\Plug-Ins\HebrewNumberingOptions"
+          Get-ChildItem $d | Format-Table Name
+          if (-not (Test-Path "$d\HebrewNumberingOptions.pln")) { throw "missing model plug-in" }
+          if (-not (Test-Path "$d\HebrewNumberingOptionsUI.pln")) { throw "missing UI plug-in" }
+          if (Get-ChildItem $d -Recurse -Filter "*.tlog") { throw "tlog junk left" }
+          if (Test-Path "$env:ProgramFiles\Adobe\Adobe InDesign 2024\Plug-Ins\HebrewNumberingOptions") { throw "installed into 2024" }
+      - name: Uninstall
+        shell: pwsh
+        run: |
+          $env:HEBNUM_UNINSTALL = 1
+          irm https://plugins.statusim.app/hebrew-numbering/install.ps1 | iex
+          if (Test-Path "$env:ProgramFiles\Adobe\Adobe InDesign 2026\Plug-Ins\HebrewNumberingOptions") { throw "uninstall failed" }
+
+  mac:
+    runs-on: macos-14
+    steps:
+      - name: Fake InDesign 2023 folder
+        run: sudo mkdir -p "/Applications/Adobe InDesign 2023/Plug-Ins"
+      - name: Run installer (admin prompt replaced by sudo for CI only)
+        run: |
+          curl -fsSL https://plugins.statusim.app/hebrew-numbering/install.sh -o install.sh
+          # CI has no GUI password window: swap the osascript admin call for passwordless sudo
+          sed -i '' 's/osascript -e "do shell script \\"\${ADMIN}\\" with administrator privileges"/sudo bash -c "${ADMIN}"/' install.sh
+          grep -n 'sudo bash -c' install.sh
+          bash install.sh
+      - name: Check installed bundles and signatures
+        run: |
+          d="/Applications/Adobe InDesign 2023/Plug-Ins/HebrewNumberingOptions"
+          ls -la "$d"
+          for b in HebrewNumberingOptions HebrewNumberingOptionsUI; do
+            codesign --verify --deep --strict "$d/$b.InDesignPlugin" && echo "$b signature OK"
+            lipo -archs "$d/$b.InDesignPlugin/Versions/A/$b"
+          done
+          xattr -lr "$d" | grep -c quarantine && exit 1 || echo "no quarantine"
