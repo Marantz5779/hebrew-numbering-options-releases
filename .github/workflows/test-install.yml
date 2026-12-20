@@ -49,7 +49,7 @@ jobs:
         run: |
           curl -fsSL https://plugins.statusim.app/hebrew-numbering/install.sh -o install.sh
           # CI has no GUI password window: swap the osascript admin call for passwordless sudo
-          sed -i '' 's/osascript -e "do shell script \\"\${ADMIN}\\" with administrator privileges"/sudo bash -c "${ADMIN}"/' install.sh
+          sed -i '' 's/osascript -e "do shell script \\"\${ADMIN}\\" with prompt .* with administrator privileges"/sudo bash -c "${ADMIN}"/' install.sh
           grep -n 'sudo bash -c' install.sh
           bash install.sh 2023
           if bash install.sh 2027; then echo "should have failed"; exit 1; else echo "2027 refused as expected"; fi
