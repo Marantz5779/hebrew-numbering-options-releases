@@ -12,9 +12,18 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force "$env:ProgramFiles\Adobe\Adobe InDesign 2026\Plug-Ins" | Out-Null
           New-Item -ItemType Directory -Force "$env:ProgramFiles\Adobe\Adobe InDesign 2024\Plug-Ins" | Out-Null
-      - name: Run the published one-line command
+          New-Item -ItemType Directory -Force "$env:ProgramFiles\Adobe\Adobe InDesign 2023\Plug-Ins" | Out-Null
+      - name: Asking for a version that is not installed fails cleanly
         shell: pwsh
-        run: irm https://plugins.statusim.app/hebrew-numbering/install.ps1 | iex
+        run: |
+          $env:HEBNUM_YEARS = "2027"
+          try { irm https://plugins.statusim.app/hebrew-numbering/install.ps1 | iex; throw "should have failed" } catch { if ($_ -match "should have failed") { throw } else { "failed as expected: $_" } }
+      - name: Run the published command for 2026 only
+        shell: pwsh
+        run: |
+          $env:HEBNUM_YEARS = "2026"
+          irm https://plugins.statusim.app/hebrew-numbering/install.ps1 | iex
+          if (Test-Path "$env:ProgramFiles\Adobe\Adobe InDesign 2023\Plug-Ins\HebrewNumberingOptions") { throw "installed into 2023 although only 2026 was asked" }
       - name: Check installed files
         shell: pwsh
         run: |
@@ -42,7 +51,8 @@ jobs:
           # CI has no GUI password window: swap the osascript admin call for passwordless sudo
           sed -i '' 's/osascript -e "do shell script \\"\${ADMIN}\\" with administrator privileges"/sudo bash -c "${ADMIN}"/' install.sh
           grep -n 'sudo bash -c' install.sh
-          bash install.sh
+          bash install.sh 2023
+          if bash install.sh 2027; then echo "should have failed"; exit 1; else echo "2027 refused as expected"; fi
       - name: Check installed bundles and signatures
         run: |
           d="/Applications/Adobe InDesign 2023/Plug-Ins/HebrewNumberingOptions"
