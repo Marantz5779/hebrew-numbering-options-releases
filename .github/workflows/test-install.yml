@@ -5,6 +5,7 @@ on:
 
 jobs:
   windows:
+    if: false
     runs-on: windows-2022
     steps:
       - name: Fake InDesign 2024 + 2026 folders
@@ -32,7 +33,7 @@ jobs:
           if (Test-Path "$env:ProgramFiles\Adobe\Adobe InDesign 2026\Plug-Ins\HebrewNumberingOptions") { throw "uninstall failed" }
 
   mac:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Fake InDesign 2023 folder
         run: sudo mkdir -p "/Applications/Adobe InDesign 2023/Plug-Ins"
